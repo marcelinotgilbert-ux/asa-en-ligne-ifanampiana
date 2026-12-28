@@ -46,3 +46,175 @@ async function start(){if(!window.supabase?.createClient)return say('Tsy tafidit
 start().catch(e=>say('Hadisoana: '+e.message,'error'));
 })();
 </script></body></html>
+<!-- ESPACE PUBLICITAIRE ADMIN -->
+<section id="publicites" class="hidden">
+  <h2>📢 Espace Publicitaire</h2>
+
+  <input id="pubTitle"
+    type="text"
+    placeholder="Lohatenin'ny publicité">
+
+  <textarea id="pubBody"
+    placeholder="Soraty eto ny hafatra"></textarea>
+
+  <input id="pubLink"
+    type="url"
+    placeholder="Rohy publicité (tsy voatery)">
+
+  <select id="pubType">
+    <option value="publication">Publication</option>
+    <option value="advertisement">Dokambarotra</option>
+  </select>
+
+  <input id="pubMedia"
+    type="file"
+    accept="image/*,video/mp4,video/webm,video/quicktime">
+
+  <button onclick="publishAdvertisement()">
+    📤 Hamoaka publication
+  </button>
+
+  <div id="pubStatus"></div>
+  <div id="pubList"></div>
+</section>
+
+<script>
+async function publishAdvertisement() {
+  const title = document.getElementById('pubTitle').value.trim();
+  const body = document.getElementById('pubBody').value.trim();
+  const link = document.getElementById('pubLink').value.trim();
+  const kind = document.getElementById('pubType').value;
+  const file = document.getElementById('pubMedia').files[0];
+  const status = document.getElementById('pubStatus');
+
+  if (!title && !body && !file) {
+    status.textContent = "Ampidiro aloha ny publication.";
+    return;
+  }
+
+  status.textContent = "Miandry kely...";
+
+  try {
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) throw new Error("Midira aloha.");
+
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', user.id)
+      .single();
+
+    if (profile?.role !== 'admin') {
+      throw new Error("Admin ihany no mahazo mamoaka.");
+    }
+
+    let mediaUrl = null;
+    let mediaType = null;
+
+    if (file) {
+      if (file.size > 50 * 1024 * 1024) {
+        throw new Error("Lehibe loatra ny rakitra (50 MB max).");
+      }
+
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const path = user.id + '/' + Date.now() + '_' + safeName;
+
+      const { error: uploadError } = await supabase.storage
+        .from('ael-media')
+        .upload(path, file);
+
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabase.storage
+        .from('ael-media')
+        .getPublicUrl(path);
+
+      mediaUrl = urlData.publicUrl;
+      mediaType = file.type.startsWith('video/') ? 'video' : 'image';
+    }
+
+    const { error } = await supabase
+      .from('advertisements')
+      .insert({
+        title,
+        body,
+        media_url: mediaUrl,
+        media_type: mediaType,
+        target_url: link || null,
+        kind,
+        created_by: user.id,
+        status: 'active'
+      });
+
+    if (error) throw error;
+
+    status.textContent = "Vita! Tafavoaka ny publication.";
+
+    document.getElementById('pubTitle').value = '';
+    document.getElementById('pubBody').value = '';
+    document.getElementById('pubLink').value = '';
+    document.getElementById('pubMedia').value = '';
+
+    await loadAdvertisements();
+
+  } catch (error) {
+    status.textContent = "Hadisoana: " + error.message;
+  }
+}
+
+async function loadAdvertisements() {
+  const list = document.getElementById('pubList');
+
+  const { data, error } = await supabase
+    .from('advertisements')
+    .select('*')
+    .eq('status', 'active')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    list.textContent = "Tsy afaka nampiseho ny publication.";
+    return;
+  }
+
+  list.replaceChildren();
+
+  data.forEach(ad => {
+    const card = document.createElement('article');
+    const heading = document.createElement('h3');
+    const paragraph = document.createElement('p');
+
+    heading.textContent = ad.title || '';
+    paragraph.textContent = ad.body || '';
+
+    card.append(heading, paragraph);
+
+    if (ad.media_url && ad.media_type === 'image') {
+      const img = document.createElement('img');
+      img.src = ad.media_url;
+      img.alt = ad.title || 'Sary';
+      img.style.maxWidth = '100%';
+      card.append(img);
+    }
+
+    if (ad.media_url && ad.media_type === 'video') {
+      const video = document.createElement('video');
+      video.src = ad.media_url;
+      video.controls = true;
+      video.style.maxWidth = '100%';
+      card.append(video);
+    }
+
+    if (ad.target_url) {
+      const link = document.createElement('a');
+      link.href = ad.target_url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'Hijery bebe kokoa';
+      card.append(link);
+    }
+
+    list.append(card);
+  });
+}
+</script>
