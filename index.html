@@ -337,76 +337,123 @@ say('Nivoaka.','success');
 };
 
 
-async function jobs(){
-  const box = $('jobsList');
-  const mine = $('myTasksList');
 
-  box.innerHTML = '';
-  mine.innerHTML = '';
+async function jobs(){
+  const box=$('jobsList');
+  const mine=$('myTasksList');
+  box.innerHTML='';
+  mine.innerHTML='';
 
   if(!user){
-    box.textContent = 'Midira aloha.';
-    mine.textContent = 'Midira aloha.';
+    box.textContent='Midira aloha.';
+    mine.textContent='Midira aloha.';
     return;
   }
 
-  // Asa mbola azo angatahana
-  let {data,error} = await db
-    .from('jobs')
+  // Asa azo raisina
+  let {data:tasks,error}=await db
+    .from('work_tasks')
     .select('*')
-    .eq('status','approved')
+    .eq('status','open')
     .order('created_at',{ascending:false});
 
   if(error){
-    box.textContent = error.message;
-  } else if(!data?.length){
-    box.textContent = 'Tsy mbola misy asa.';
-  } else {
-    data.forEach(j=>{
-      let d=document.createElement('div');
-      d.className='item';
-
-      let h=document.createElement('h3');
-      h.textContent=j.title;
-
-      let p=document.createElement('p');
-      p.textContent=j.description||'';
-
-      let b=document.createElement('button');
-      b.textContent='Hangataka';
-
-      b.onclick=async()=>{
-        let r=await db.from('job_applications').insert({
-          job_id:j.id,
-          member_id:user.id,
-          message:''
-        });
-        say(r.error?.message||'Voaray ny fangatahana.',r.error?'error':'success');
-      };
-
-      d.append(h,p,b);
-      box.append(d);
-    });
+    box.textContent=error.message;
+    return;
   }
 
-  // Asa efa noraisin'ny mpikambana
-  let {data:segments,error:segError}=await db
+  if(!tasks?.length){
+    box.textContent='Mbola tsy misy asa azo raisina.';
+  }
+
+  for(const task of (tasks||[])){
+    let d=document.createElement('div');
+    d.className='item';
+
+    let h=document.createElement('h3');
+    h.textContent=task.title;
+    d.append(h);
+
+    let p=document.createElement('p');
+    p.textContent=task.description||'';
+    d.append(p);
+
+    if(task.media_url){
+      let media;
+      if((task.media_type||'').startsWith('video/')){
+        media=document.createElement('video');
+        media.controls=true;
+      }else{
+        media=document.createElement('img');
+      }
+      media.src=task.media_url;
+      media.style.maxWidth='100%';
+      media.style.maxHeight='300px';
+      d.append(media);
+    }
+
+    let {data:segments,error:se}=await db
+      .from('task_segments')
+      .select('*')
+      .eq('task_id',task.id)
+      .order('page_number');
+
+    if(se){
+      let err=document.createElement('p');
+      err.textContent=se.message;
+      d.append(err);
+    }else{
+      (segments||[]).forEach(seg=>{
+        let item=document.createElement('div');
+        item.className='item';
+
+        let label=document.createElement('p');
+        label.textContent='Fizarana '+seg.page_number+' — '+seg.status;
+        item.append(label);
+
+        if(seg.status==='available'){
+          let b=document.createElement('button');
+          b.textContent='Handray asa';
+          b.onclick=async()=>{
+            b.disabled=true;
+            let q=await db.rpc('claim_task_segment',{
+              p_segment_id:seg.id
+            });
+            if(q.error){
+              b.disabled=false;
+              return say(q.error.message,'error');
+            }
+            say('Voaray ny asa.','success');
+            await jobs();
+          };
+          item.append(b);
+        }
+
+        d.append(item);
+      });
+    }
+
+    box.append(d);
+  }
+
+  // Asa efa noraisinao
+  let {data:mineSegments,error:me}=await db
     .from('task_segments')
     .select('*')
     .eq('assigned_member_id',user.id)
     .order('claimed_at',{ascending:false});
 
-  if(segError){
-    mine.textContent=segError.message;
+  if(me){
+    mine.textContent=me.message;
     return;
   }
 
-  if(!segments?.length){
+  if(!mineSegments?.length){
     mine.textContent='Mbola tsy misy asa noraisinao.';
     return;
   }
 
-  for(const seg of segments){
+  for(const seg of mineSegments){
     let d=document.createElement('div');
     d.className='item';
 
@@ -416,11 +463,13 @@ async function jobs(){
       .maybeSingle();
 
     let h=document.createElement('h3');
-    h.textContent=(task.data?.title||'Asa')+' — Fizarana '+seg.page_number;
+    h.textContent=(task.data?.title||'Asa')+
+      ' — Fizarana '+seg.page_number;
+    d.append(h);
 
     let status=document.createElement('p');
     status.textContent='Sata: '+seg.status;
-    d.append(h,status);
+    d.append(status);
 
     if(seg.status==='claimed'){
       let area=document.createElement('textarea');
@@ -428,7 +477,7 @@ async function jobs(){
 
       let file=document.createElement('input');
       file.type='file';
-      file.accept='image/*,application/pdf';
+      file.accept='image/*,application/pdf,video/mp4,video/webm,video/quicktime';
 
       let b=document.createElement('button');
       b.textContent='Handefa asa vita';
@@ -436,33 +485,34 @@ async function jobs(){
       b.onclick=async()=>{
         b.disabled=true;
         try{
-          let fileUrl=null;
-          let fileName=null;
-          let fileType=null;
+          let fileUrl=null,fileName=null,fileType=null;
+          let f=file.files[0];
 
-          if(file.files.length){
-            let f=file.files[0];
-
+          if(f){
             if(f.size>50*1024*1024){
               throw new Error('Mihoatra ny 50 MB ny rakitra.');
             }
 
-            if(!f.type.startsWith('image/') && f.type!=='application/pdf'){
-              throw new Error('Sary na PDF ihany no azo alefa.');
+            if(!f.type.startsWith('image/') &&
+               !f.type.startsWith('video/') &&
+               f.type!=='application/pdf'){
+              throw new Error('Sary, vidéo na PDF ihany no azo alefa.');
             }
 
             let safeName=f.name.replace(/[^a-zA-Z0-9._-]/g,'_');
-            let path='task-submissions/'+user.id+'/'+seg.id+'/'+Date.now()+'_'+safeName;
+            let path='task-submissions/'+user.id+'/'+
+              seg.id+'/'+Date.now()+'_'+safeName;
 
             let upload=await db.storage.from('ael-media').upload(path,f);
-            if(upload.error) throw upload.error;
+            if(upload.error)throw upload.error;
 
-            fileUrl=db.storage.from('ael-media').getPublicUrl(path).data.publicUrl;
+            fileUrl=db.storage.from('ael-media')
+              .getPublicUrl(path).data.publicUrl;
             fileName=f.name;
             fileType=f.type;
           }
 
-          if(!area.value.trim() && !fileUrl){
+          if(!area.value.trim()&&!fileUrl){
             throw new Error('Ampidiro lahatsoratra na rakitra aloha.');
           }
 
@@ -474,7 +524,7 @@ async function jobs(){
             p_file_type:fileType
           });
 
-          if(result.error) throw result.error;
+          if(result.error)throw result.error;
 
           say('Voaray ny asa nalefanao. Miandry fanamarinana.','success');
           await jobs();
