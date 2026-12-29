@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="mg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#102d52">
+<title>ASA EN LIGNE IFANAMPIANA</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--navy:#102d52;--blue:#1769aa;--bg:#eef4fa;--ink:#172b43}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,sans-serif}
+header{background:linear-gradient(125deg,#0b2445,#1769aa,#20a6b7);color:white;padding:20px 15px;border-radius:0 0 22px 22px}
+header h1{font-size:clamp(21px,5vw,29px);margin:0}header p{margin:7px 0 0}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px;max-width:950px;margin:auto}
+button{border:0;border-radius:10px;padding:11px 13px;background:var(--blue);color:white;font-weight:700;cursor:pointer}
+nav button,.tile{background:white;color:var(--navy);border:1px solid #d9e6f2;min-height:58px}
+main{max-width:950px;margin:5px auto 30px;padding:0 12px}.panel,.item{background:white;border:1px solid #dce7f1;border-radius:15px;padding:15px;margin-bottom:12px}
+.hidden{display:none!important}h2,h3{color:var(--navy);margin-top:5px}
+label{display:block;font-weight:650;margin:10px 0 5px}input,textarea,select{width:100%;padding:11px;border:1px solid #cbd9e6;border-radius:9px;font:inherit;background:#fbfdff}
+textarea{min-height:95px}.notice{padding:11px;border-radius:10px;background:#fff3d4;margin:10px 0}.error{background:#ffe8e8;color:#8a2222}.success{background:#e6f7eb;color:#145b2b}
+img,video{max-width:100%;max-height:320px;border-radius:10px}.item p{white-space:pre-wrap}.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+@media(min-width:650px){nav{grid-template-columns:repeat(6,1fr)}}
+</style>
+</head>
+<body>
+<header><h1>ASA EN LIGNE IFANAMPIANA</h1><p>Sehatra ifanampiana sy fitadiavana asa an-tserasera</p></header>
+<nav>
+<button onclick="page('home')">🏠 Accueil</button><button onclick="page('jobs')">💼 Asa</button><button onclick="page('account')">👤 Kaontiko</button>
+<button onclick="page('messages')">💬 Hafatra</button><button onclick="page('members')">👥 Mpikambana</button><button onclick="page('admin')">🛡️ Admin</button>
+</nav>
+<main>
+<div id="status" class="notice">Tongasoa! Midira na misorata anarana.</div>
+<section id="home" class="panel">
+<h2>🌟 Tongasoa eto amin'ny sehatra!</h2><p>Mitady asa sy mifanampy hahita asa amin'ny Internet.</p><p id="homeUser"></p>
+<div class="row"><button class="tile" onclick="page('jobs')">Mitady asa</button><button class="tile" onclick="page('account')">Kaontiko</button><button class="tile" onclick="page('messages')">Chat amin'ny Admin</button></div>
+<h3>Sokajy asa</h3><p>Saisie de données · Traduction · Community management · Design et création de logo · Montage vidéo · Freelance international · Travail en ligne</p>
+<h3>Publication</h3><div id="publicPosts">Mbola tsy misy publication.</div>
+</section>
+<section id="register" class="panel hidden"><h2>Fisoratana anarana</h2>
+<label>Anarana feno</label><input id="rn"><label>Finday</label><input id="rp"><label>Email</label><input id="re" type="email"><label>Teny miafina (6 farafahakeliny)</label><input id="rpass" type="password"><button onclick="register()">Hisoratra anarana</button>
+</section>
+<section id="login" class="panel hidden"><h2>Fidirana</h2><label>Email</label><input id="le" type="email"><label>Teny miafina</label><input id="lp" type="password"><button onclick="login()">Hiditra</button><button onclick="resetPass()">Adino ny teny miafina?</button></section>
+<section id="jobs" class="panel hidden"><h2>Tolotr'asa azo raisina</h2><div id="jobsList"></div><hr><h2>Asako noraisiko</h2><div id="myTasksList"></div></section>
+<section id="account" class="panel hidden"><h2>Kaontiko</h2><p id="accountInfo"></p><label>Anarana</label><input id="en"><label>Finday</label><input id="ep"><button onclick="saveProfile()">Tehirizo</button><p>Solde: <b id="wallet">—</b></p><h3>Fangatahana retrait</h3><label>Vola (Ar), farafahakeliny 3 000 Ar</label><input id="wa" type="number" min="3000"><label>Fomba</label><select id="wm"><option>MVola</option><option>Orange Money</option><option>Airtel Money</option></select><label>Laharana finday</label><input id="wp"><button onclick="withdraw()">Hangataka retrait</button><hr><button onclick="logout()">Hivoaka</button></section>
+<section id="messages" class="panel hidden"><h2>Hafatra amin'ny Admin</h2><div id="messageList"></div><textarea id="msg" placeholder="Soraty eto ny hafatra..."></textarea><button onclick="sendMsg()">Alefa</button></section>
+<section id="members" class="panel hidden"><h2>Mpikambana</h2><div id="memberList"></div></section>
+<section id="admin" class="panel hidden"><h2>Dashboard Admin</h2><p id="adminGate">Admin ihany no mahazo miditra.</p><div id="adminArea" class="hidden">
+<h3>Hamoaka asa</h3><label>Lohateny</label><input id="jt"><label>Fanazavana</label><textarea id="jd"></textarea><label>Sokajy</label><input id="jc" placeholder="Saisie de données"><label>Sary na vidéo</label><input id="jobMedia" type="file" accept="image/*,video/*"><button onclick="addJob()">Hamoaka asa</button>
+<hr><h3>Hamoaka publication (Admin ihany)</h3><label>Lohateny</label><input id="pt"><label>Soratra</label><textarea id="pb"></textarea><label>Sary na vidéo</label><input id="pf" type="file" accept="image/*,video/*"><button onclick="publishPost()">Hamoaka publication</button>
+<hr><h3>Mpikambana</h3><div id="adminMembers"></div><h3>Asa nalefan'ny mpikambana</h3><div id="adminSubmissions"></div><h3>Fangatahana retrait</h3><div id="adminWithdrawals"></div>
+</div></section>
+</main>
+<script>
+(()=>{'use strict';
+const SUPABASE_URL='https://rnmsiiulxamvvzdofccv.supabase.co';
+const SUPABASE_ANON_KEY='sb_publishable_3xYVAGwxxXPyq6AzZaGw1g_AyPKrZHd';
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+let user=null,profile=null;const $=id=>document.getElementById(id);
+function say(t,c=''){ $('status').textContent=t;$('status').className='notice '+c; }
+async function refresh(){const s=await db.auth.getSession();user=s.data.session?.user||null;profile=null;if(user){const p=await db.from('profiles').select('*').eq('id',user.id).maybeSingle();profile=p.data||null;} $('homeUser').textContent=user?'Tafiditra: '+(profile?.full_name||user.email):'Midira na misorata anarana.';}
+window.page=async id=>{document.querySelectorAll('main section').forEach(x=>x.classList.add('hidden'));$(id).classList.remove('hidden');if(id==='jobs')await jobs();if(id==='account')await account();if(id==='members')await members();if(id==='messages')await messages();if(id==='admin')await admin();if(id==='home')await posts();};
+window.register=async()=>{const full_name=$('rn').value.trim(),email=$('re').value.trim(),password=$('rpass').value,phone=$('rp').value.trim();if(!full_name||!email||password.length<6)return say('Fenoy tsara ny saha rehetra.','error');const {data,error}=await db.auth.signUp({email,password,options:{data:{full_name,phone}}});if(error)return say(error.message,'error');if(data.session){await db.from('profiles').upsert({id:data.user.id,email,full_name,phone},{onConflict:'id'});await refresh();}say('Voaray ny fisoratana anarana. Jereo ny mailaka raha mila fanamarinana.','success');};
+window.login=async()=>{const {error}=await db.auth.signInWithPassword({email:$('le').value.trim(),password:$('lp').value});if(error)return say(error.message,'error');await refresh();say('Tafiditra soa aman-tsara.','success');page('account');};
+window.resetPass=async()=>{const email=$('le').value.trim();if(!email)return say('Ampidiro aloha ny email.','error');const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});say(error?error.message:'Jereo ny mailakao.',error?'error':'success');};
+window.logout=async()=>{await db.auth.signOut();await refresh();page('home');say('Nivoaka.','success');};
+async function jobs(){const box=$('jobsList'),mine=$('myTasksList');box.textContent='';mine.textContent='';if(!user){box.textContent='Midira aloha.';mine.textContent='Midira aloha.';return;}
+const {data:tasks,error}=await db.from('work_tasks').select('*').eq('status','open').order('created_at',{ascending:false});if(error){box.textContent=error.message;return;}if(!tasks?.length)box.textContent='Mbola tsy misy asa azo raisina.';
+for(const task of tasks||[]){const d=document.createElement('div');d.className='item';d.innerHTML='';const h=document.createElement('h3');h.textContent=task.title;const p=document.createElement('p');p.textContent=task.description||'';d.append(h,p);if(task.media_url){const m=document.createElement(task.media_type?.startsWith('video')?'video':'img');m.src=task.media_url;if(m.tagName==='VIDEO')m.controls=true;d.append(m);}const q=await db.from('task_segments').select('*').eq('task_id',task.id).order('page_number');if(q.error){d.append(document.createTextNode(q.error.message));}else for(const seg of q.data||[]){const line=document.createElement('p');line.textContent='Fizarana '+seg.page_number+' — '+seg.status;d.append(line);if(seg.status==='available'){const b=document.createElement('button');b.textContent='Handray asa';b.onclick=async()=>{b.disabled=true;const r=await db.rpc('claim_task_segment',{p_segment_id:seg.id});if(r.error){b.disabled=false;return say(r.error.message,'error');}say('Voaray ny asa.','success');jobs();};d.append(b);}}box.append(d);}
+const mineQ=await db.from('task_segments').select('*').eq('assigned_member_id',user.id).order('claimed_at',{ascending:false});if(mineQ.error){mine.textContent=mineQ.error.message;return;}if(!mineQ.data?.length){mine.textContent='Mbola tsy misy asa noraisinao.';return;}
+for(const seg of mineQ.data){const d=document.createElement('div');d.className='item';const tq=await db.from('work_tasks').select('title').eq('id',seg.task_id).maybeSingle();const h=document.createElement('h3');h.textContent=(tq.data?.title||'Asa')+' — Fizarana '+seg.page_number;const st=document.createElement('p');st.textContent='Sata: '+seg.status;d.append(h,st);
+if(seg.status==='claimed'){const area=document.createElement('textarea');area.placeholder='Soraty eto ny asa vitanao...';const file=document.createElement('input');file.type='file';file.accept='image/*,application/pdf,video/mp4,video/webm,video/quicktime';const b=document.createElement('button');b.textContent='Handefa asa vita';b.onclick=async()=>{b.disabled=true;try{let url=null,name=null,type=null;const f=file.files[0];if(f){if(f.size>50*1024*1024)throw Error('Mihoatra ny 50 MB ny rakitra.');const path='task-submissions/'+user.id+'/'+seg.id+'/'+Date.now()+'_'+f.name.replace(/[^a-z0-9._-]/gi,'_');const up=await db.storage.from('ael-media').upload(path,f);if(up.error)throw up.error;url=db.storage.from('ael-media').getPublicUrl(path).data.publicUrl;name=f.name;type=f.type;}if(!area.value.trim()&&!url)throw Error('Ampidiro lahatsoratra na rakitra aloha.');const r=await db.rpc('submit_task_with_file',{p_segment_id:seg.id,p_submission_text:area.value,p_file_url:url,p_file_name:name,p_file_type:type});if(r.error)throw r.error;say('Voaray ny asa nalefanao. Miandry fanamarinana.','success');jobs();}catch(e){say(e.message||'Nisy olana.','error');b.disabled=false;}};d.append(area,file,b);}mine.append(d);}
+}
+async function account(){if(!user){page('login');return;} $('accountInfo').textContent=(profile?.full_name||'')+' · '+user.email;$('en').value=profile?.full_name||'';$('ep').value=profile?.phone||'';const w=await db.from('wallet_transactions').select('amount').eq('member_id',user.id);$('wallet').textContent=w.error?'Tsy azo vakina':(w.data||[]).reduce((n,x)=>n+Number(x.amount||0),0).toLocaleString('fr-FR')+' Ar';}
+window.saveProfile=async()=>{const {error}=await db.from('profiles').upsert({id:user.id,email:user.email,full_name:$('en').value.trim(),phone:$('ep').value.trim()},{onConflict:'id'});if(error)return say(error.message,'error');await refresh();say('Voatahiry.','success');};
+window.withdraw=async()=>{if(!user)return page('login');const amount=Number($('wa').value),phone=$('wp').value.trim();if(amount<3000||!phone)return say('Farafahakeliny 3 000 Ar ary fenoy ny finday.','error');const {error}=await db.from('withdrawal_requests').insert({member_id:user.id,amount,method:$('wm').value,phone,status:'pending'});say(error?.message||'Voaray ny fangatahana retrait. Ny Admin no hanamarina sy handefa ny vola.',error?'error':'success');};
+async function members(){const q=await db.from('profiles').select('full_name,avatar_url').order('created_at',{ascending:false});$('memberList').innerHTML='';if(q.error)return $('memberList').textContent=q.error.message;(q.data||[]).forEach(m=>{const d=document.createElement('div');d.className='item';d.textContent=m.full_name||'Mpikambana';$('memberList').append(d);});}
+async function messages(){if(!user)return page('login');const q=await db.from('messages').select('*').order('created_at');$('messageList').innerHTML='';if(q.error)return $('messageList').textContent=q.error.message;(q.data||[]).filter(m=>m.sender_id===user.id||m.recipient_id===user.id||profile?.role==='admin').forEach(m=>{const d=document.createElement('div');d.className='item';d.textContent=(m.sender_id===user.id?'Izaho: ':'Hafatra: ')+(m.body||m.message||'');$('messageList').append(d);});}
+window.sendMsg=async()=>{if(!user)return page('login');const body=$('msg').value.trim();if(!body)return;const a=await db.from('profiles').select('id').eq('role','admin').limit(1);if(a.error||!a.data?.length)return say('Tsy hita ny Admin.','error');const {error}=await db.from('messages').insert({sender_id:user.id,recipient_id:a.data[0].id,message:body,body});if(error)return say(error.message,'error');$('msg').value='';say('Nalefa.','success');messages();};
+async function uploadAdminFile(file,folder){if(!file)return null;if(file.size>50*1024*1024)throw Error('Fetra 50 MB ny rakitra.');const path=folder+'/'+user.id+'/'+Date.now()+'_'+file.name.replace(/[^a-z0-9._-]/gi,'_');const u=await db.storage.from('ael-media').upload(path,file);if(u.error)throw u.error;return {url:db.storage.from('ael-media').getPublicUrl(path).data.publicUrl,type:file.type,name:file.name};}
+window.addJob=async()=>{if(!user||profile?.role!=='admin')return say('Admin ihany no afaka mamoaka asa.','error');const title=$('jt').value.trim();if(!title)return say('Ampidiro ny lohateny.','error');try{const f=await uploadAdminFile($('jobMedia').files[0],'admin-jobs');const {error}=await db.from('jobs').insert({title,description:$('jd').value.trim(),category:$('jc').value.trim(),created_by:user.id,status:'approved',media_url:f?.url||null,media_type:f?.type||null,media_name:f?.name||null});if(error)throw error;say('Navoaka ny asa.','success');$('jt').value='';$('jd').value='';$('jc').value='';$('jobMedia').value='';}catch(e){say(e.message,'error');}};
+window.publishPost=async()=>{if(!user||profile?.role!=='admin')return say('Admin ihany no afaka mamoaka publication.','error');try{const f=await uploadAdminFile($('pf').files[0],'admin-posts');const {error}=await db.from('advertisements').insert({title:$('pt').value.trim(),body:$('pb').value.trim(),media_url:f?.url||null,media_type:f?.type?.startsWith('video/')?'video':'image',kind:'publication',status:'active',created_by:user.id});if(error)throw error;say('Navoaka ny publication.','success');posts();}catch(e){say(e.message,'error');}};
+async function posts(){const q=await db.from('advertisements').select('*').eq('status','active').order('created_at',{ascending:false}).limit(15);const box=$('publicPosts');box.innerHTML='';if(q.error){box.textContent='Tsy mbola vonona ny publication: '+q.error.message;return;}if(!q.data?.length){box.textContent='Mbola tsy misy publication.';return;}q.data.forEach(a=>{const d=document.createElement('div');d.className='item';const h=document.createElement('h3');h.textContent=a.title||'Publication';const p=document.createElement('p');p.textContent=a.body||'';d.append(h,p);if(a.media_url){const m=document.createElement(a.media_type==='video'?'video':'img');m.src=a.media_url;if(m.tagName==='VIDEO')m.controls=true;d.append(m);}box.append(d);});}
+async function admin(){if(!user||profile?.role!=='admin'){$('adminGate').classList.remove('hidden');$('adminArea').classList.add('hidden');return;}$('adminGate').classList.add('hidden');$('adminArea').classList.remove('hidden');
+const [p,s,w]=await Promise.all([db.from('profiles').select('id,full_name,email,role'),db.from('task_submissions').select('*').order('created_at',{ascending:false}),db.from('withdrawal_requests').select('*').order('created_at',{ascending:false})]);
+renderRows('adminMembers',p.data,p.error,x=>(x.full_name||x.email||x.id)+' — '+x.role);
+renderRows('adminSubmissions',s.data,s.error,x=>'Fizarana '+x.segment_id+' / Mpikambana '+x.member_id+' / '+(x.submission_text||x.file_name||'Rakitra'),async x=>{const status=prompt('Soraty approved na rejected');if(!['approved','rejected'].includes(status))return;const {error}=await db.from('task_segments').update({status,reviewed_at:new Date().toISOString()}).eq('id',x.segment_id);say(error?.message||'Nohavaozina ny sata.',error?'error':'success');admin();});
+renderRows('adminWithdrawals',w.data,w.error,x=>x.member_id+' — '+x.amount+' Ar — '+x.method+' — '+x.status,async x=>{const status=prompt('Soraty paid na rejected');if(!['paid','rejected'].includes(status))return;const {error}=await db.from('withdrawal_requests').update({status,reviewed_at:new Date().toISOString()}).eq('id',x.id);say(error?.message||'Nohavaozina.',error?'error':'success');admin();});
+}
+function renderRows(id,rows,error,label,action){const box=$(id);box.innerHTML='';if(error){box.textContent=error.message;return;}if(!rows?.length){box.textContent='Tsy mbola misy.';return;}rows.forEach(x=>{const d=document.createElement('div');d.className='item';const p=document.createElement('p');p.textContent=label(x);d.append(p);if(x.file_url){const a=document.createElement('a');a.href=x.file_url;a.target='_blank';a.rel='noopener';a.textContent='Hijery rakitra nalefa';d.append(a);}if(action){const b=document.createElement('button');b.textContent='Hamarino';b.onclick=()=>action(x);d.append(b);}box.append(d);});}
+async function init(){await refresh();if(!user){/* aseho ny pejy fandraisana */} }
+db.auth.onAuthStateChange(()=>{setTimeout(refresh,0);});init();
+})();
+</script>
+</body></html>
