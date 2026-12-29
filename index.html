@@ -403,8 +403,14 @@ async function messages(){
 let {data,error}=await db.from('messages').select('*').order('created_at');
 $('messageList').innerHTML='';
 if(error)return $('messageList').textContent=error.message;
-(data||[]).filter(m=>m.sender_id===user.id||m.recipient_id===user.id||profile?.role==='admin').forEach(m=>{
-let d=document.createElement('div');d.className='item';
+
+(data||[]).filter(m=>
+m.sender_id===user.id||
+m.recipient_id===user.id||
+profile?.role==='admin'
+).forEach(m=>{
+let d=document.createElement('div');
+d.className='item';
 d.textContent=(m.sender_id===user.id?'Izaho: ':'Hafatra: ')+(m.body||m.message||'');
 $('messageList').append(d);
 });
