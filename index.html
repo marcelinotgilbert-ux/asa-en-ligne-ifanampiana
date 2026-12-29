@@ -325,24 +325,162 @@ page('home');
 say('Nivoaka.','success');
 };
 
+
 async function jobs(){
-let {data,error}=await db.from('jobs').select('*').eq('status','approved').order('created_at',{ascending:false});
-$('jobsList').innerHTML='';
-if(error)return $('jobsList').textContent=error.message;
-if(!data?.length)return $('jobsList').textContent='Tsy mbola misy asa.';
-data.forEach(j=>{
-let d=document.createElement('div');d.className='item';
-let h=document.createElement('h3');h.textContent=j.title;
-let p=document.createElement('p');p.textContent=j.description||'';
-let b=document.createElement('button');b.textContent='Hangataka';
-b.onclick=async()=>{
-if(!user)return page('login');
-let r=await db.from('job_applications').insert({job_id:j.id,member_id:user.id,message:''});
-say(r.error?.message||'Voaray ny fangatahana. ',r.error?'error':'success');
-};
-d.append(h,p,b);$('jobsList').append(d);
-});
+  const box = $('jobsList');
+  const mine = $('myTasksList');
+
+  box.innerHTML = '';
+  mine.innerHTML = '';
+
+  if(!user){
+    box.textContent = 'Midira aloha.';
+    mine.textContent = 'Midira aloha.';
+    return;
+  }
+
+  // Asa mbola azo angatahana
+  let {data,error} = await db
+    .from('jobs')
+    .select('*')
+    .eq('status','approved')
+    .order('created_at',{ascending:false});
+
+  if(error){
+    box.textContent = error.message;
+  } else if(!data?.length){
+    box.textContent = 'Tsy mbola misy asa.';
+  } else {
+    data.forEach(j=>{
+      let d=document.createElement('div');
+      d.className='item';
+
+      let h=document.createElement('h3');
+      h.textContent=j.title;
+
+      let p=document.createElement('p');
+      p.textContent=j.description||'';
+
+      let b=document.createElement('button');
+      b.textContent='Hangataka';
+
+      b.onclick=async()=>{
+        let r=await db.from('job_applications').insert({
+          job_id:j.id,
+          member_id:user.id,
+          message:''
+        });
+        say(r.error?.message||'Voaray ny fangatahana.',r.error?'error':'success');
+      };
+
+      d.append(h,p,b);
+      box.append(d);
+    });
+  }
+
+  // Asa efa noraisin'ny mpikambana
+  let {data:segments,error:segError}=await db
+    .from('task_segments')
+    .select('*')
+    .eq('assigned_member_id',user.id)
+    .order('claimed_at',{ascending:false});
+
+  if(segError){
+    mine.textContent=segError.message;
+    return;
+  }
+
+  if(!segments?.length){
+    mine.textContent='Mbola tsy misy asa noraisinao.';
+    return;
+  }
+
+  for(const seg of segments){
+    let d=document.createElement('div');
+    d.className='item';
+
+    let task=await db.from('work_tasks')
+      .select('title')
+      .eq('id',seg.task_id)
+      .maybeSingle();
+
+    let h=document.createElement('h3');
+    h.textContent=(task.data?.title||'Asa')+' — Fizarana '+seg.page_number;
+
+    let status=document.createElement('p');
+    status.textContent='Sata: '+seg.status;
+    d.append(h,status);
+
+    if(seg.status==='claimed'){
+      let area=document.createElement('textarea');
+      area.placeholder='Soraty eto ny asa vitanao...';
+
+      let file=document.createElement('input');
+      file.type='file';
+      file.accept='image/*,application/pdf';
+
+      let b=document.createElement('button');
+      b.textContent='Handefa asa vita';
+
+      b.onclick=async()=>{
+        b.disabled=true;
+        try{
+          let fileUrl=null;
+          let fileName=null;
+          let fileType=null;
+
+          if(file.files.length){
+            let f=file.files[0];
+
+            if(f.size>50*1024*1024){
+              throw new Error('Mihoatra ny 50 MB ny rakitra.');
+            }
+
+            if(!f.type.startsWith('image/') && f.type!=='application/pdf'){
+              throw new Error('Sary na PDF ihany no azo alefa.');
+            }
+
+            let safeName=f.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+            let path='task-submissions/'+user.id+'/'+seg.id+'/'+Date.now()+'_'+safeName;
+
+            let upload=await db.storage.from('ael-media').upload(path,f);
+            if(upload.error) throw upload.error;
+
+            fileUrl=db.storage.from('ael-media').getPublicUrl(path).data.publicUrl;
+            fileName=f.name;
+            fileType=f.type;
+          }
+
+          if(!area.value.trim() && !fileUrl){
+            throw new Error('Ampidiro lahatsoratra na rakitra aloha.');
+          }
+
+          let result=await db.rpc('submit_task_with_file',{
+            p_segment_id:seg.id,
+            p_submission_text:area.value,
+            p_file_url:fileUrl,
+            p_file_name:fileName,
+            p_file_type:fileType
+          });
+
+          if(result.error) throw result.error;
+
+          say('Voaray ny asa nalefanao. Miandry fanamarinana.','success');
+          await jobs();
+
+        }catch(e){
+          say(e.message||'Nisy olana tamin’ny fandefasana.','error');
+          b.disabled=false;
+        }
+      };
+
+      d.append(area,file,b);
+    }
+
+    mine.append(d);
+  }
 }
+
 
 async function account(){
 if(!user)return page('login');
