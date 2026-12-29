@@ -859,13 +859,66 @@ box.append(d);
 });
 }
 
+
 window.addJob=async()=>{
-let title=$('jt').value.trim();
-if(!title)return say('Ampidiro ny lohateny.','error');
-let {error}=await db.from('jobs').insert({title,description:$('jd').value,category:$('jc').value,created_by:user.id,status:'approved'});
-say(error?.message||'Navoaka ny asa.',error?'error':'success');
-if(!error)admin();
+  let title=$('jt').value.trim();
+
+  if(!title)return say('Ampidiro ny lohateny.','error');
+  if(!user)return say('Midira amin’ny kaontinao aloha.','error');
+
+  let mediaUrl=null;
+  let mediaType=null;
+  let mediaName=null;
+  let file=$('jobMedia')?.files?.[0];
+
+  try{
+    if(file){
+      if(file.size>50*1024*1024){
+        return say('Mihoatra ny 50 MB ny rakitra.','error');
+      }
+
+      if(!file.type.startsWith('image/') &&
+         !file.type.startsWith('video/')){
+        return say('Sary na vidéo ihany no azo ampidirina.','error');
+      }
+
+      let safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+      let path='admin-jobs/'+user.id+'/'+Date.now()+'_'+safeName;
+
+      let upload=await db.storage.from('ael-media').upload(path,file);
+
+      if(upload.error)throw upload.error;
+
+      mediaUrl=db.storage.from('ael-media').getPublicUrl(path).data.publicUrl;
+      mediaType=file.type;
+      mediaName=file.name;
+    }
+
+    let {error}=await db.from('jobs').insert({
+      title,
+      description:$('jd').value,
+      category:$('jc').value,
+      created_by:user.id,
+      status:'approved',
+      media_url:mediaUrl,
+      media_type:mediaType,
+      media_name:mediaName
+    });
+
+    if(error)throw error;
+
+    say('Navoaka soa aman-tsara ny tolotr’asa.','success');
+    $('jt').value='';
+    $('jd').value='';
+    $('jc').value='';
+    if($('jobMedia'))$('jobMedia').value='';
+    admin();
+
+  }catch(e){
+    say(e.message||'Nisy olana tamin’ny famoahana.','error');
+  }
 };
+
 
 window.saveLanguage=()=>{
 localStorage.setItem('ael_language',$('language').value);
