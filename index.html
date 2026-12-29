@@ -398,6 +398,99 @@ d.append(document.createTextNode(' '+(m.full_name||'Mpikambana')));
 $('memberList').append(d);
 });
 }
+async function jobs(){
+const box=$('jobsList');
+box.innerHTML='';
+
+if(!user){
+box.textContent='Midira aloha vao afaka mandray asa.';
+return;
+}
+
+let {data:tasks,error}=await db
+.from('work_tasks')
+.select('*')
+.eq('status','open')
+.order('created_at',{ascending:false});
+
+if(error){
+box.textContent=error.message;
+return;
+}
+
+if(!tasks||!tasks.length){
+box.textContent='Mbola tsy misy asa azo raisina.';
+return;
+}
+
+for(const task of tasks){
+let d=document.createElement('div');
+d.className='item';
+
+let h=document.createElement('h3');
+h.textContent=task.title;
+d.append(h);
+
+let desc=document.createElement('p');
+desc.textContent=task.description||'';
+d.append(desc);
+
+let {data:segments,error:segError}=await db
+.from('task_segments')
+.select('*')
+.eq('task_id',task.id)
+.order('page_number');
+
+if(segError){
+let err=document.createElement('p');
+err.textContent=segError.message;
+d.append(err);
+box.append(d);
+continue;
+}
+
+(segments||[]).forEach(seg=>{
+let item=document.createElement('div');
+item.className='item';
+item.textContent='Fizarana '+seg.page_number+' — '+seg.status;
+d.append(item);
+
+if(seg.status==='available'){
+let b=document.createElement('button');
+b.textContent='Handray asa';
+b.onclick=async()=>{
+let q=await db.rpc('claim_task_segment',{
+p_segment_id:seg.id
+});
+if(q.error)return say(q.error.message,'error');
+say('Voaray ny asa.','success');
+jobs();
+};
+item.append(b);
+}
+
+if(seg.status==='claimed'&&seg.assigned_member_id===user.id){
+let b=document.createElement('button');
+b.textContent='Handefa asa vita';
+b.onclick=async()=>{
+let answer=prompt('Ampidiro eto ny asa vitanao:');
+if(!answer||!answer.trim())return;
+let q=await db.rpc('submit_task_segment',{
+p_segment_id:seg.id,
+p_entry_text:answer
+});
+if(q.error)return say(q.error.message,'error');
+say('Voaray ny asa nalefanao. Miandry fanamarinana.','success');
+jobs();
+};
+item.append(b);
+}
+});
+
+box.append(d);
+}
+}
+
 
 async function messages(){
 let {data,error}=await db.from('messages').select('*').order('created_at');
