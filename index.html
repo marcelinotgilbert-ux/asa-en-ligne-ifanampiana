@@ -218,11 +218,22 @@ small{color:#667}
 <div id="adminArea" class="hidden">
 <p>Mpikambana: <b id="nc"></b> · Asa: <b id="nj"></b> · Fangatahana: <b id="na"></b></p>
 <h3>Hamoaka asa</h3>
-<label>Lohateny</label><input id="jt">
-<label>Fanazavana</label><textarea id="jd"></textarea>
-<label>Sokajy</label><input id="jc">
+
+<label>Lohateny</label>
+<input id="jt" placeholder="Lohatenin'ny asa">
+
+<label>Fanazavana</label>
+<textarea id="jd" placeholder="Hazavao ny asa"></textarea>
+
+<label>Sokajy</label>
+<input id="jc" placeholder="Ohatra: Saisie de données">
+
+<label>Sary na vidéo miaraka amin'ny tolotr'asa</label>
+<input id="jobMedia" type="file" accept="image/*,video/mp4,video/webm,video/quicktime">
+
 <button onclick="addJob()">Hamoaka</button>
 <hr>
+
 <h3>📢 Espace publicitaire & Publications</h3>
 <p class="notice">Admin ihany no afaka mampiditra sary, vidéo ary dokambarotra. Ny sary/vidéo dia tehirizina ao amin’ny Supabase Storage.</p>
 <label>Lohateny</label><input id="adTitle" placeholder="Lohatenin’ny publication">
